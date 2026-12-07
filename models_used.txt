@@ -1,0 +1,39 @@
+Models/room1/source/isometric bases.obj
+Models/room1/textures/lambert1_Base_Color.png
+Models/retro_tv/source/TV_2/TV_2.FBX
+Models/retro_tv/textures/SM_tv_01_-_Default_BaseColor.png
+Models/floor_lamp/scene.gltf
+Models/floor_lamp/textures/DefaultMaterial_baseColor.jpeg
+Models/coffee_table/scene.gltf
+Models/coffee_table/textures/initialShadingGroup_baseColor.jpeg
+Models/sofa/source/model.obj
+Models/sofa/textures/Sofa(1)_Couch01_BaseColor.tga.png
+Models/armchair/source/old_leather_armchair.obj
+Models/armchair/textures/old_leather_armchair_diff.png
+Models/radio/source/RADIO SCETC FAB.obj
+Models/radio/textures/RADIO_SCETC_FAB_albedo.tga.png
+Models/plants/source/Plants_kit.fbx
+Models/plants/textures/Low_Poly_Plant_PottedPlants_BaseColor.png
+Models/bookcase/source/Victorian Bookcase Tall and Small.fbx
+Models/bookcase/textures/Victorian_Bookcase_Tall_BaseColor_sRGB.png
+Models/room2/source/Test.fbx
+Models/room2/textures/room_-_base.png
+Models/arcade1/source/Low poly block.fbx
+Models/arcade1/textures/Box001_low_diffuse.png
+Models/claw/source/DAClaw.fbx
+Models/claw/textures/DaClawBAKED_Bake1_PBR StoA_Diffuse.png
+Models/pinball/source/SpeakAndSpell2.fbx
+Models/pinball/textures/PinballSubstance_DefaultMaterial_BaseColor.png
+Models/vending/source/cocacola vending machine.fbx
+Models/vending/textures/psx_texture_processed(16)(1).png
+Models/pooltable/source/POOL TABLE.obj
+Models/pooltable/textures/pool table low_POOL TABLE_BaseColor.png
+Models/beanbag/source/BeanBag.fbx
+Models/beanbag/textures/Render_basecolor.png
+Models/boombox/source/BoomboxMED.fbx
+Models/boombox/textures/BoomboxMED_boombox_PBR_StoA_Diffuse.png
+Models/floor_lamp/scene.bin
+Models/coffee_table/scene.bin
+Models/pooltable/source/POOL TABLE.mtl
+Models/coffee_table/license.txt
+Models/floor_lamp/license.txt
