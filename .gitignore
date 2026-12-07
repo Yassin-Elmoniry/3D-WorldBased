@@ -424,3 +424,16 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Wahba: big downloaded files stay on the PC only.
+# Only the model files the code uses are added with: git add -f --pathspec-from-file=models_used.txt
+Models/
+screenshots/
+x64/
+.vs/
+*.exe
+*.pdb
+*.ilk
+main_BACKUP_*.txt
+*.zip
+*.rar
