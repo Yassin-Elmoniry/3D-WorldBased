@@ -77,6 +77,14 @@ float cameraBack  = 2.0f;   // how far behind the player (room is only 6 m, so n
 float cameraUp    = 2.0f;   // how high above the feet
 float lookHeight  = 1.4f;   // look at the upper body, not the feet
 
+// ===== [Yassin] E: View buttons (Top / Front / Side) =====
+// 0 = normal (the player's own camera: first or third person), 1 = Top, 2 = Front, 3 = Side
+int   viewMode   = 0;
+float viewFar    = 10.0f;   // how far the Top/Front/Side camera sits from the room's center
+float viewHigh   = 3.0f;    // Front/Side camera height, so the floor is visible too
+float viewNear   = 6.8f;    // near plane for Front/Side: hides the wall between the camera and the room
+float topNear    = 7.6f;    // near plane for Top: hides the arcade room's ceiling (tune if it still shows)
+
 
 // vertex shader: marra lekol rokn. by7seb makan el rokn 3al shasha (projection * view * model).
 const char* vertexShaderSource = R"(
@@ -239,10 +247,20 @@ int main()
         if (elDistance > 0.1f)
             elDistance = 0.1f;
 
-        // ===== D3: key 4 toggles first/third person (once per press) =====
+        // ===== E: keys 1/2/3 pick a view (holding them is harmless: it just sets the same value) =====
+        if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) viewMode = 1;   // Top
+        if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) viewMode = 2;   // Front
+        if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS) viewMode = 3;   // Side
+
+        // ===== D3 + E: key 4 (once per press) =====
+        // in a Top/Front/Side view -> back to normal navigation
+        // in normal navigation     -> toggle first/third person
         bool key4Down = (glfwGetKey(window, GLFW_KEY_4) == GLFW_PRESS);
         if (key4Down && !key4WasDown)
-            thirdPerson = !thirdPerson;
+        {
+            if (viewMode != 0) viewMode = 0;
+            else               thirdPerson = !thirdPerson;
+        }
         key4WasDown = key4Down;
 
         // while Yahya's interaction owns the camera, the player stands still
@@ -329,6 +347,32 @@ int main()
             // third person: behind + above the player, looking at the upper body
             camPos    = playerWa2ef - odamWara * cameraBack + worldUp * cameraUp;
             camTarget = playerWa2ef + glm::vec3(0.0f, lookHeight, 0.0f);
+        }
+
+        // =============================================================
+        //  [Yassin] E: Top / Front / Side. Fixed cameras around the room's center (0, -0.5, 0).
+        //  WASD + arrows keep moving the player, because they never touch the camera.
+        //  The near plane is pushed forward so the wall/ceiling nearest the camera is cut away
+        //  and the whole room is visible.
+        // =============================================================
+        glm::vec3 roomCenter = glm::vec3(0.0f, -0.5f, 0.0f);
+        if (viewMode == 1)   // TOP: straight down (0.5 off in z so lookAt's "up" isn't parallel to the view)
+        {
+            camPos     = glm::vec3(0.0f, viewFar, 0.5f);
+            camTarget  = roomCenter;
+            projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, topNear, 100.0f);
+        }
+        if (viewMode == 2)   // FRONT: from the +z side, looking into the room
+        {
+            camPos     = glm::vec3(0.0f, viewHigh, viewFar);
+            camTarget  = roomCenter;
+            projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, viewNear, 100.0f);
+        }
+        if (viewMode == 3)   // SIDE: from the +x side, looking across the room
+        {
+            camPos     = glm::vec3(viewFar, viewHigh, 0.0f);
+            camTarget  = roomCenter;
+            projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, viewNear, 100.0f);
         }
 
         // [Yassin] DUPLICATE of my dt (elDistance, computed at the top of the loop, also capped at 0.1)
@@ -515,7 +559,7 @@ int main()
 
         // ===== [Yassin] PLAYER MODEL: stands at the feet, turns with the body =====
         // drawn only when the camera is OUTSIDE the body (in first person the camera is inside the head)
-        if (thirdPerson)
+        if (thirdPerson || viewMode != 0)   // third person, or any Top/Front/Side view
         {
             glm::mat4 model = glm::mat4(1.0f);
             model = glm::translate(model, playerWa2ef);                                            // stand where the player's feet are
