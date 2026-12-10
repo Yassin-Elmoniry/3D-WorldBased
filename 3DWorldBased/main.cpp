@@ -32,14 +32,16 @@
 
 
 bool      horrorOn = false;
-glm::vec3 playerPos(0.0f, -0.5f, -1.0f);
-glm::vec3 playerForward(0.0f, 0.0f, -1.0f);
+// [Yassin] DUPLICATE of mine -> use playerWa2ef instead
+// glm::vec3 playerPos(0.0f, -0.5f, -1.0f);
+// [Yassin] DUPLICATE of mine -> use odamWara instead
+// glm::vec3 playerForward(0.0f, 0.0f, -1.0f);
 
 
 // =====================================================================
 //  [Yassin] B1: Player data
 //  Fitted to the team's world: floor is at y = -0.5, walls at x/z = -3 / +3.
-//  DUPLICATE: playerWa2ef = Yahya's playerPos (copied into it every frame)
+//  playerWa2ef replaces Yahya's playerPos
 // =====================================================================
 glm::vec3 playerWa2ef      = glm::vec3(0.0f, -0.5f, 2.6f); // feet: on the floor (y=-0.5), behind the sofa
 float     elBodyDirection  = -90.0f;  // yaw: -90 = facing into the room (-z), toward the TV
@@ -49,12 +51,12 @@ float     sor3etElLafa     = 90.0f;   // degrees per second
 float     toolEl3en        = 1.6f;    // eye height above the feet -> eyes at y = 1.1
 
 // ===== [Yassin] B2: Timing =====
-// DUPLICATE: elDistance = Yahya's frame (both are dt)
+// elDistance replaces Yahya's frame, a5erFrameTime replaces his lastTime
 float elDistance    = 0.0f;   // seconds since the last frame (dt)
 float a5erFrameTime = 0.0f;   // clock time of the previous frame
 
 // ===== [Yassin] B3: Directions =====
-// DUPLICATE: odamWara = Yahya's playerForward (copied into it every frame)
+// odamWara replaces Yahya's playerForward
 glm::vec3 worldUp     = glm::vec3(0.0f, 1.0f, 0.0f);
 glm::vec3 odamWara    = glm::vec3(0.0f, 0.0f, -1.0f); // front (W) / back (S)
 glm::vec3 yemenShemal = glm::vec3(1.0f, 0.0f,  0.0f); // right (D) / left (A)
@@ -150,9 +152,10 @@ int main()
     GLint tintColorLoc = glGetUniformLocation(program, "tintColor");
     GLint tintAmountLoc = glGetUniformLocation(program, "tintAmount");
 
-    float lastTime = (float)glfwGetTime();   // lel frame
+    // [Yassin] DUPLICATE of mine -> use a5erFrameTime instead
+    // float lastTime = (float)glfwGetTime();   // lel frame
     bool  eWasDown = false;                  // 3ashan E tetdas marra wa7da bas
-    a5erFrameTime  = (float)glfwGetTime();   // [Yassin] start my clock here too, so the first dt isn't the loading time
+    a5erFrameTime  = (float)glfwGetTime();   // [Yassin] start the clock after setup, so the first dt isn't the loading time
     
 
     // load once, before the loop. kol object = satr wa7ed: Model esmo("model file", "sora el alwan");
@@ -270,10 +273,6 @@ int main()
         if (playerWa2ef.z < frontWall + howClose) playerWa2ef.z = frontWall + howClose;
         if (playerWa2ef.z > backWall  - howClose) playerWa2ef.z = backWall  - howClose;
 
-        // hand the player to Yahya's interaction code (DUPLICATES, see top of file)
-        playerPos     = playerWa2ef;
-        playerForward = odamWara;
-
         glClearColor(0.05f, 0.05f, 0.12f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -316,21 +315,22 @@ int main()
             camTarget = playerWa2ef + glm::vec3(0.0f, lookHeight, 0.0f);
         }
 
-        // frame = el w2t men a5er frame
-        float now2 = (float)glfwGetTime();   // [Yassin] renamed from "now": my dt above already declares "now"
-        float frame = now2 - lastTime;
-        lastTime = now2;
-        if (frame > 0.1f) 
-            frame = 0.1f;   
+        // [Yassin] DUPLICATE of my dt (elDistance, computed at the top of the loop, also capped at 0.1)
+        // // frame = el w2t men a5er frame
+        // float now = (float)glfwGetTime();
+        // float frame = now - lastTime;
+        // lastTime = now;
+        // if (frame > 0.1f)
+        //     frame = 0.1f;
 
-        
+
         bool eDown = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
         if (eDown && !eWasDown)
-            TryInteract(room, playerPos, playerForward, camPos, camTarget);
+            TryInteract(room, playerWa2ef, odamWara, camPos, camTarget);   // [Yassin] was: playerPos, playerForward
         eWasDown = eDown;
 
         // animation + el camera bet-fly
-        UpdateInteractions(frame, horrorOn, camPos, camTarget);
+        UpdateInteractions(elDistance, horrorOn, camPos, camTarget);         // [Yassin] was: frame
 
         // fe el interaction, el camera bta3ty
         if (IsInteracting()) {
