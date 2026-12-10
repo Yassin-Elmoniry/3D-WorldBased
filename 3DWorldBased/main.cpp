@@ -16,6 +16,7 @@
 //   Pool Table                  - Badboy17Aiden
 //   Bean Bag                    - hitomilras
 //   Sony Boombox Photoscan      - evan4129
+//   Low Poly Horror Character   - mikhailgolubkov09 (Sketchfab Standard)   [Yassin: player model]
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -199,6 +200,11 @@ int main()
         "../Models/beanbag/textures/Render_basecolor.png");
     Model boombox("../Models/boombox/source/BoomboxMED.fbx",
         "../Models/boombox/textures/BoomboxMED_boombox_PBR_StoA_Diffuse.png");
+
+    // [Yassin] PLAYER MODEL (same in both rooms, not repeated anywhere else)
+    // file facts: feet at y = 0, head at y = 2.53, it faces +x
+    Model playerModel("../Models/player/scene.gltf",
+        "../Models/player/textures/base_baseColor.png");
 
     int room = 1;   // anhy oda bntersemha: 1 = living room, 2 = arcade
 
@@ -505,6 +511,18 @@ int main()
             model = glm::scale(model, glm::vec3(0.49f));                                    // 0.58 metr tool
             shader.setMat4("model", model);
             boombox.Draw();
+        }
+
+        // ===== [Yassin] PLAYER MODEL: stands at the feet, turns with the body =====
+        // drawn only when the camera is OUTSIDE the body (in first person the camera is inside the head)
+        if (thirdPerson)
+        {
+            glm::mat4 model = glm::mat4(1.0f);
+            model = glm::translate(model, playerWa2ef);                                            // stand where the player's feet are
+            model = glm::rotate(model, glm::radians(-elBodyDirection), glm::vec3(0.0f, 1.0f, 0.0f)); // file faces +x (yaw 0), so turn by -yaw
+            model = glm::scale(model, glm::vec3(0.67f));                                           // 2.53 tall in the file -> ~1.7 m
+            shader.setMat4("model", model);
+            playerModel.Draw();
         }
 
         glfwSwapBuffers(window);

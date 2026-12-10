@@ -1,0 +1,8 @@
+Model Information:
+* title:	Low Poly Horror Character
+* source:	https://sketchfab.com/3d-models/low-poly-horror-character-c740cb11b1584afb870341136ffb4e4d
+* author:	mikhailgolubkov09 (https://sketchfab.com/mikhailgolubkov09)
+
+Model License:
+* license type:	SKETCHFAB Standard (https://sketchfab.com/licenses)
+* requirements:	Under basic restrictions, use worldwide, on all types of media, commercially or not, and in all types of derivative works
