@@ -437,3 +437,7 @@ x64/
 main_BACKUP_*.txt
 *.zip
 *.rar
+
+# Keep the Assimp runtime dll (the build copies it next to the exe)
+!Dependencies/assimp/bin/
+!Dependencies/assimp/bin/*.dll
