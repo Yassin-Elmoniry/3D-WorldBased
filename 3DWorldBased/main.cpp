@@ -71,6 +71,7 @@ float howClose  =  0.3f;   // how close the player's center can get to a wall
 // ===== [Yassin] D: Third person =====
 bool  thirdPerson = false;  // false = first person (start), true = third person
 bool  key4WasDown = false;  // was key 4 held last frame?
+bool  tabWasDown  = false;  // [Yassin] was Tab held last frame? (room switch, once per press)
 float cameraBack  = 2.0f;   // how far behind the player (room is only 6 m, so not 3)
 float cameraUp    = 2.0f;   // how high above the feet
 float lookHeight  = 1.4f;   // look at the upper body, not the feet
@@ -207,10 +208,19 @@ int main()
             glfwSetWindowShouldClose(window, true);
 
        
-        if (!IsInteracting()) {   
-            if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) room = 1;
-            if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) room = 2;
+        // [Yassin] KEY CLASH: keys 1/2/3 are needed for the Top/Front/Side view buttons (spec: "View Buttons").
+        // Room switch moved to Tab (spec: "switching between scenes is done using a keypress ... at any time").
+        // if (!IsInteracting()) {
+        //     if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) room = 1;
+        //     if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) room = 2;
+        // }
+        bool tabDown = (glfwGetKey(window, GLFW_KEY_TAB) == GLFW_PRESS);
+        if (tabDown && !tabWasDown && !IsInteracting())   // once per press, never during an interaction
+        {
+            if (room == 1) room = 2;
+            else           room = 1;
         }
+        tabWasDown = tabDown;
 
         // =============================================================
         //  [Yassin] PLAYER: dt, keys, movement, walls (before the camera)
