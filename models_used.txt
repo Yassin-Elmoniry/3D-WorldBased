@@ -37,3 +37,7 @@ Models/coffee_table/scene.bin
 Models/pooltable/source/POOL TABLE.mtl
 Models/coffee_table/license.txt
 Models/floor_lamp/license.txt
+Models/player/scene.gltf
+Models/player/scene.bin
+Models/player/textures/base_baseColor.png
+Models/player/license.txt
