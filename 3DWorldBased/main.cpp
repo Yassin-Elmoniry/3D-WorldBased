@@ -85,6 +85,11 @@ float viewHigh   = 3.0f;    // Front/Side camera height, so the floor is visible
 float viewNear   = 6.8f;    // near plane for Front/Side: hides the wall between the camera and the room
 float topNear    = 7.6f;    // near plane for Top: hides the arcade room's ceiling (tune if it still shows)
 
+// ===== [Yassin] G: Horror (H toggles Yahya's horrorOn) =====
+bool  hWasDown     = false;  // was H held last frame?
+float shakeAmount  = 0.04f;  // how far the camera jitters (metres)
+float shakeTilt    = 0.06f;  // how far the look point wobbles, so the view tilts creepily
+
 
 // vertex shader: marra lekol rokn. by7seb makan el rokn 3al shasha (projection * view * model).
 const char* vertexShaderSource = R"(
@@ -263,6 +268,12 @@ int main()
         }
         key4WasDown = key4Down;
 
+        // ===== G: H toggles horror (once per press), in any room, any view, any time =====
+        bool hDown = (glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS);
+        if (hDown && !hWasDown)
+            horrorOn = !horrorOn;   // Yahya's objects already wobble on their own when this is true
+        hWasDown = hDown;
+
         // while Yahya's interaction owns the camera, the player stands still
         if (!IsInteracting())
         {
@@ -397,6 +408,19 @@ int main()
             camPos = interactCamPos;
             camTarget = interactCamTarget;
         }
+        // ===== [Yassin] G: horror camera shake =====
+        // added LAST, after every camera choice (player, views, Yahya's interaction), so it shakes all of them.
+        // it only moves the CAMERA, never playerWa2ef, so walking and walls are not affected.
+        // different sin speeds per axis = an uneven, nervous jitter instead of a smooth swing.
+        if (horrorOn)
+        {
+            float t = (float)glfwGetTime();
+            glm::vec3 jitter = glm::vec3(sin(t * 23.0f), sin(t * 31.0f), sin(t * 17.0f)) * shakeAmount;
+            glm::vec3 wobble = glm::vec3(sin(t * 1.3f),  0.0f,           cos(t * 0.9f))  * shakeTilt;
+            camPos    = camPos + jitter;
+            camTarget = camTarget + jitter + wobble;
+        }
+
         glm::mat4 view = glm::lookAt(camPos, camTarget, glm::vec3(0.0f, 1.0f, 0.0f));
        
 
