@@ -18,6 +18,10 @@
 //   Sony Boombox Photoscan      - evan4129
 //   Low Poly Horror Character   - mikhailgolubkov09 (Sketchfab Standard)   [Yassin: player model]
 
+#define NOMINMAX                       // stops windows.h breaking glm's min/max
+#include <windows.h>                   // [Wahba] sounds (PlaySound)
+#include <mmsystem.h>
+#pragma comment(lib, "winmm.lib")
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -74,6 +78,9 @@ float bo3dElcamera    = 10.0f;
 float heightElcamera = 3.0f;    
 float viewNear   = 6.8f;    // near plane for Front/Side: hides the wall between the camera and the room
 float topNear    = 7.6f;    // near plane for Top: hides the arcade room's ceiling (tune if it still shows)
+float room2Far   = 7.0f;    // [Wahba] room 2 Front/Side: closer camera
+float room2High  = 1.5f;    // below room 2's ceiling (y = 2.67)
+float room2Near  = 4.7f;    // near plane cuts the wall in front of the camera
 
 // Horror (H toggles Yahya's horrorOn) =====
 bool  keyHWasDown     = false; 
@@ -82,6 +89,10 @@ float shakeTilt    = 0.06f;
 
 //Yassin's Ending point abl main
 
+// ===== [Wahba] Lights =====
+float lightIntensity = 1.0f;   // L: 1.0 -> 0.5 -> 0.1 -> 1.0
+bool  wasLDown       = false;  // so one press = one step (mesh kol frame)
+
 // vertex shader: marra lekol rokn. by7seb makan el rokn 3al shasha (projection * view * model).
 const char* vertexShaderSource = R"(
 #version 330 core
@@ -89,6 +100,8 @@ layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec3 aNormal;
 layout (location = 2) in vec2 aTexCoords;
 out vec2 TexCoords;
+out vec3 FragPos;   // world position, for the lights
+out vec3 Normal;    // world normal, for the lights
 uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
@@ -96,6 +109,8 @@ uniform mat4 projection;
 void main()
 {
     TexCoords = aTexCoords;
+    FragPos = vec3(model * vec4(aPos, 1.0));
+    Normal = mat3(transpose(inverse(model))) * aNormal;   // rotate the normal with the object (Lab 5)
     gl_Position = projection * view * model * vec4(aPos, 1.0);
 }
 )";
@@ -104,18 +119,73 @@ void main()
 const char* fragmentShaderSource = R"(
 #version 330 core
 in vec2 TexCoords;
+in vec3 FragPos;
+in vec3 Normal;
 out vec4 FragColor;
 
 uniform sampler2D texture1;
 uniform vec3 tintColor;     // Yahya: el loon ely el object beyet7awel leeh
 uniform float tintAmount;   // Yahya: 0 = loono el 3ady, 1 = tintColor kolo
 
+uniform vec3 dirLightDir;       // 1) directional (moon)
+uniform vec3 dirLightColor;
+uniform vec3 pointPos;          // 2) point (lamp)
+uniform vec3 pointColor;
+uniform vec3 spotPos;           // 3) spot (above the sofa / pool table)
+uniform vec3 spotDir;
+uniform vec3 spotColor;
+uniform float spotCutoff;       // cos(20 deg): full light inside
+uniform float spotOuterCutoff;  // cos(28 deg): soft edge
+uniform float lightIntensity;   // L key + horror flicker
+
 void main()
 {
     vec4 color = texture(texture1, TexCoords);
     if (color.a < 0.5)   // el 7etat el shafafa fel sora (zay ben wara2 el zar3) matetresemsh
         discard;
-    FragColor = vec4(mix(color.rgb, tintColor, tintAmount), color.a);   // Yahya: el color animation
+
+    vec3 norm = normalize(Normal);
+
+    // 1) directional: same direction everywhere
+    vec3 toMoon = normalize(-dirLightDir);
+    vec3 dirLight = dirLightColor * max(dot(norm, toMoon), 0.0);
+
+    // 2) point: weaker the farther away (attenuation)
+    vec3 toLamp = normalize(pointPos - FragPos);
+    float d = length(pointPos - FragPos);
+    float attenuation = 1.0 / (1.0 + 0.09 * d + 0.032 * d * d);
+    vec3 pointLight = pointColor * max(dot(norm, toLamp), 0.0) * attenuation;
+
+    // 3) spot: only inside a cone, soft edge
+    vec3 toSpot = normalize(spotPos - FragPos);
+    float theta = dot(toSpot, normalize(-spotDir));
+    float edge = clamp((theta - spotOuterCutoff) / (spotCutoff - spotOuterCutoff), 0.0, 1.0);   // 1 inside, 0 outside
+    vec3 spotLight = spotColor * max(dot(norm, toSpot), 0.0) * edge;
+
+    vec3 light = 0.25 + lightIntensity * (dirLight + pointLight + spotLight);   // 0.25 = ambient
+    vec3 base = mix(color.rgb, tintColor, tintAmount);                   // Yahya's colour animation
+    FragColor = vec4(clamp(base * light, 0.0, 1.0), color.a);
+}
+)";
+
+// ===== [Wahba] 4 view buttons: small 2D shader, one coloured square each =====
+const char* buttonVertexSource = R"(
+#version 330 core
+layout (location = 0) in vec2 aPos;   // corner in screen coords (-1..1)
+uniform vec2 offset;                  // where the button goes
+void main()
+{
+    gl_Position = vec4(aPos + offset, 0.0, 1.0);   // no model/view/projection: 2D on the screen
+}
+)";
+
+const char* buttonFragmentSource = R"(
+#version 330 core
+out vec4 FragColor;
+uniform vec3 buttonColor;
+void main()
+{
+    FragColor = vec4(buttonColor, 1.0);
 }
 )";
 
@@ -130,7 +200,7 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* window = glfwCreateWindow(1280, 720, "3D World", NULL, NULL);
+    GLFWwindow* window = glfwCreateWindow(1280, 720, "3D World  |  Buttons: 1 Top (red)  2 Front (green)  3 Side (blue)  4 Perspective (yellow)", NULL, NULL);   // [Wahba] button names in the title
     if (window == NULL) {
         std::cout << "Failed to create window\n";
         glfwTerminate();
@@ -155,6 +225,28 @@ int main()
     glGetIntegerv(GL_CURRENT_PROGRAM, &program);
     GLint tintColorLoc = glGetUniformLocation(program, "tintColor");
     GLint tintAmountLoc = glGetUniformLocation(program, "tintAmount");
+
+    // ===== [Wahba] buttons: one square (2 triangles), drawn 4 times =====
+    Shader buttonShader(buttonVertexSource, buttonFragmentSource);
+    float buttonCorners[] = {                                         // 0.16 wide, 0.1 tall
+        0.0f, 0.0f,   0.16f, 0.0f,   0.16f, 0.1f,
+        0.0f, 0.0f,   0.16f, 0.1f,   0.0f,  0.1f
+    };
+    unsigned int buttonVAO, buttonVBO;
+    glGenVertexArrays(1, &buttonVAO);
+    glGenBuffers(1, &buttonVBO);
+    glBindVertexArray(buttonVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, buttonVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(buttonCorners), buttonCorners, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);         // x, y per corner
+    glEnableVertexAttribArray(0);
+    glBindVertexArray(0);
+    glm::vec3 buttonColors[4] = {                                     // red Top, green Front, blue Side, yellow Perspective
+        glm::vec3(1.0f, 0.2f, 0.2f),
+        glm::vec3(0.2f, 1.0f, 0.2f),
+        glm::vec3(0.2f, 0.4f, 1.0f),
+        glm::vec3(1.0f, 0.9f, 0.2f)
+    };
 
     bool  eWasDown = false;                  // 3ashan E tetdas marra wa7da bas
     
@@ -208,6 +300,10 @@ int main()
 
     int room = 1;   // anhy oda bntersemha: 1 = living room, 2 = arcade
 
+    // [Wahba] sound 5: background hum on repeat (missing file = silent)
+    mciSendStringA("open \"../Sounds/background.wav\" type mpegvideo alias bg", NULL, 0, NULL);
+    mciSendStringA("play bg repeat", NULL, 0, NULL);
+
     while (!glfwWindowShouldClose(window))
     {
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
@@ -227,8 +323,9 @@ int main()
             }
             else
             {
-                room = 1;  
+                room = 1;
             }
+            PlaySoundA("../Sounds/hee.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // [Wahba] sound 3: hee-hee on room switch
         }
         tabWasDown = tabDown; // le next frame
 
@@ -261,8 +358,22 @@ int main()
         // H toggles horror 
         bool hDown = (glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS);
         if (hDown && !keyHWasDown)
-            horrorOn = !horrorOn;   
+        {
+            horrorOn = !horrorOn;
+            if (horrorOn) PlaySoundA("../Sounds/horror_on.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // [Wahba] sound 2: horror on
+        }
         keyHWasDown = hDown;
+
+        // ===== [Wahba] L key: dims the lights one step per press =====
+        bool lDown = (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS);
+        if (lDown && !wasLDown)
+        {
+            if (lightIntensity == 1.0f)      lightIntensity = 0.5f;
+            else if (lightIntensity == 0.5f) lightIntensity = 0.1f;
+            else                             lightIntensity = 1.0f;
+            PlaySoundA("../Sounds/click.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // sound 1: click
+        }
+        wasLDown = lDown;
 
         if (!IsInteracting())
         {
@@ -376,14 +487,22 @@ int main()
             camTarget  = roomCenter;
             projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, viewNear, 100.0f);
         }
+        // [Wahba] room 2 has a ceiling + 4 walls: put the Front/Side camera inside and cut the near wall
+        if (room == 2 && anhyModeCamera == 2) camPos = glm::vec3(0.0f, room2High, room2Far);
+        if (room == 2 && anhyModeCamera == 3) camPos = glm::vec3(room2Far, room2High, 0.0f);
+        if (room == 2 && (anhyModeCamera == 2 || anhyModeCamera == 3))
+            projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, room2Near, 100.0f);
 
         
        
 
 
         bool eDown = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
-        if (eDown && !eWasDown)
+        if (eDown && !eWasDown && !IsInteracting())
+        {
             TryInteract(room, playerWa2ef, odamWara, camPos, camTarget);   // [Yassin] was: playerPos, playerForward
+            if (IsInteracting()) PlaySoundA("../Sounds/hee.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // [Wahba] sound 4: hee-hee when an interaction starts
+        }
         eWasDown = eDown;
 
         // animation + el camera bet-fly
@@ -412,7 +531,24 @@ int main()
         shader.use();
         shader.setMat4("projection", projection);
         shader.setMat4("view", view);
-        glUniform1f(tintAmountLoc, 0.0f);  
+        glUniform1f(tintAmountLoc, 0.0f);
+
+        // ===== [Wahba] lights (positions are set per room below) =====
+        float lightNow = lightIntensity;
+        glm::vec3 lampColor = glm::vec3(1.6f, 1.0f, 0.3f);       // warm yellow lamp
+        if (horrorOn)                                            // horror: el nour yerta3esh (flicker), lamp turns red
+        {
+            float t = (float)glfwGetTime();
+            lightNow = lightIntensity * (0.5f + 0.5f * sin(t * 25.0f) * sin(t * 7.0f)); // 0..1, two sines = uneven flicker
+            lampColor = glm::vec3(1.6f, 0.1f, 0.05f);
+        }
+        shader.setFloat("lightIntensity", lightNow);
+        shader.setVec3("dirLightDir",   glm::vec3(0.3f, -1.0f, -0.5f));             // moon: down and forward
+        shader.setVec3("dirLightColor", glm::vec3(0.25f, 0.35f, 0.9f));             // cold blue moon
+        shader.setVec3("pointColor",    lampColor);
+        shader.setVec3("spotColor",     glm::vec3(1.0f, 1.0f, 1.0f));
+        shader.setFloat("spotCutoff",      glm::cos(glm::radians(20.0f)));
+        shader.setFloat("spotOuterCutoff", glm::cos(glm::radians(28.0f)));
 
         // kol object leeh block: translate, rotate , scale , setMat4, Draw.
         // el ard 3and y = -0.5. el 7eetan 3and x = -3 / +3 w z = -3 / +3.
@@ -420,6 +556,10 @@ int main()
         // ===== ODA 1: LIVING ROOM =====
         if (room == 1)
         {
+            shader.setVec3("pointPos", glm::vec3(2.4f, 1.4f, 1.9f));   // point: on the floor lamp
+            shader.setVec3("spotPos",  glm::vec3(0.0f, 2.5f, 1.8f));   // spot: above the sofa
+            shader.setVec3("spotDir",  glm::vec3(0.0f, -1.0f, 0.0f));
+
             // ROOM 1: el ard wel 7eetan (wara w shmal)
             glm::mat4 model = glm::mat4(1.0f);
             model = glm::translate(model, glm::vec3(0.0f, -0.4845f, 0.0f));                 // y: sat7 el ard yeb2a -0.5
@@ -500,6 +640,10 @@ int main()
         // ===== ODA 2: ARCADE ROOM =====
         if (room == 2)
         {
+            shader.setVec3("pointPos", glm::vec3(-2.3f, 1.6f, -1.6f)); // point: by the arcade machine
+            shader.setVec3("spotPos",  glm::vec3(-0.1f, 2.0f, 0.1f));  // spot: above the pool table
+            shader.setVec3("spotDir",  glm::vec3(0.0f, -1.0f, 0.0f));
+
             // ROOM 2: el ard wel 7eetan wel sa2f
             glm::mat4 model = glm::mat4(1.0f);
             model = glm::translate(model, glm::vec3(0.0f, 1.068f, -1.776f));                // y: sat7 el ard yeb2a -0.5. z: el ard el kebeer fel nos
@@ -574,11 +718,29 @@ int main()
             shader.setMat4("model", model);
             playerModel.Draw();
         }
-     
+
+        // ===== [Wahba] draw the 4 buttons: active one bright, others dim =====
+        int activeButton = anhyModeCamera;
+        if (anhyModeCamera == 0) activeButton = 4;         // normal navigation = Perspective button
+        glDisable(GL_DEPTH_TEST);                          // draw on top of everything
+        buttonShader.use();
+        glBindVertexArray(buttonVAO);
+        for (int b = 0; b < 4; b++)
+        {
+            glm::vec3 c = buttonColors[b] * 0.3f;          // 3'ame2 (dim)
+            if (b + 1 == activeButton) c = buttonColors[b];   // fate7 (bright)
+            glUniform2f(glGetUniformLocation(buttonShader.ID, "offset"), -0.38f + b * 0.2f, -0.95f);   // side by side, bottom centre
+            glUniform3fv(glGetUniformLocation(buttonShader.ID, "buttonColor"), 1, &c[0]);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+        }
+        glBindVertexArray(0);
+        glEnable(GL_DEPTH_TEST);
+
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
+    mciSendStringA("close bg", NULL, 0, NULL);
     glfwTerminate();
     return 0;
 }
