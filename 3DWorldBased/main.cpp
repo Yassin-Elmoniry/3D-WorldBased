@@ -18,10 +18,10 @@
 //   Sony Boombox Photoscan      - evan4129
 //   Low Poly Horror Character   - mikhailgolubkov09 (Sketchfab Standard)   [Yassin: player model]
 
-#define NOMINMAX                       // 3ashan windows.h mayboozsh min/max bta3et glm [GDEED]
-#include <windows.h>                   // Wahba: lazem 2abl glad 3ashan el aswat (PlaySound) [GDEED]
-#include <mmsystem.h>                  // feeh PlaySoundA w mciSendStringA [GDEED]
-#pragma comment(lib, "winmm.lib")      // el library elly feeha el aswat [GDEED]
+#define NOMINMAX                       // stops windows.h breaking glm's min/max
+#include <windows.h>                   // [Wahba] sounds (PlaySound)
+#include <mmsystem.h>
+#pragma comment(lib, "winmm.lib")
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -88,18 +88,18 @@ float viewFar    = 10.0f;   // how far the Top/Front/Side camera sits from the r
 float viewHigh   = 3.0f;    // Front/Side camera height, so the floor is visible too
 float viewNear   = 6.8f;    // near plane for Front/Side: hides the wall between the camera and the room
 float topNear    = 7.6f;    // near plane for Top: hides the arcade room's ceiling (tune if it still shows)
-float room2Far   = 7.0f;    // oda 2: el camera a2rab shewaya 3ashan el oda tekbar 3al shasha [GDEED]
-float room2High  = 1.5f;    // oda 2 leeha sa2f (3and y = 2.67): el camera ta7t el sa2f 3ashan mayo3'atteesh 3al oda [GDEED]
-float room2Near  = 4.7f;    // oda 2 leeha 7eta odam (z = 2.9) w yemeen (x = 3): el near ye2ta3ha (a2al = el 7eta tbayen) [GDEED]
+float room2Far   = 7.0f;    // [Wahba] room 2 Front/Side: closer camera
+float room2High  = 1.5f;    // below room 2's ceiling (y = 2.67)
+float room2Near  = 4.7f;    // near plane cuts the wall in front of the camera
 
 // ===== [Yassin] G: Horror (H toggles Yahya's horrorOn) =====
 bool  hWasDown     = false;  // was H held last frame?
 float shakeAmount  = 0.04f;  // how far the camera jitters (metres)
 float shakeTilt    = 0.06f;  // how far the look point wobbles, so the view tilts creepily
 
-// ===== [Wahba] Lights: L key bey3'ayar el nour ===== [GDEED]
-float lightIntensity = 1.0f;   // 2owet el 3 lights: L bet5aleeha 1.0 -> 0.5 -> 0.1 -> 1.0 [GDEED]
-bool  wasLDown       = false;  // L kan madoos el frame elly fat? (3ashan dosa = step wa7da) [GDEED]
+// ===== [Wahba] Lights =====
+float lightIntensity = 1.0f;   // L: 1.0 -> 0.5 -> 0.1 -> 1.0
+bool  wasLDown       = false;  // so one press = one step (mesh kol frame)
 
 
 // vertex shader: marra lekol rokn. by7seb makan el rokn 3al shasha (projection * view * model).
@@ -110,8 +110,8 @@ layout (location = 1) in vec3 aNormal;
 layout (location = 2) in vec2 aTexCoords;
 
 out vec2 TexCoords;
-out vec3 FragPos;   // makan el no2ta fel world, lel lights [GDEED]
-out vec3 Normal;    // el wesh bey-bos fein fel world, lel lights [GDEED]
+out vec3 FragPos;   // world position, for the lights
+out vec3 Normal;    // world normal, for the lights
 
 uniform mat4 model;
 uniform mat4 view;
@@ -120,8 +120,8 @@ uniform mat4 projection;
 void main()
 {
     TexCoords = aTexCoords;
-    FragPos = vec3(model * vec4(aPos, 1.0));              // el no2ta ba3d el translate/rotate/scale [GDEED]
-    Normal = mat3(transpose(inverse(model))) * aNormal;   // nelef el normal ma3 el object (zay Lab 5) [GDEED]
+    FragPos = vec3(model * vec4(aPos, 1.0));
+    Normal = mat3(transpose(inverse(model))) * aNormal;   // rotate the normal with the object (Lab 5)
     gl_Position = projection * view * model * vec4(aPos, 1.0);
 }
 )";
@@ -130,24 +130,24 @@ void main()
 const char* fragmentShaderSource = R"(
 #version 330 core
 in vec2 TexCoords;
-in vec3 FragPos;            // makan el pixel fel world (gay men el vertex shader) [GDEED]
-in vec3 Normal;             // el wesh bey-bos fein [GDEED]
+in vec3 FragPos;
+in vec3 Normal;
 out vec4 FragColor;
 
 uniform sampler2D texture1;
 uniform vec3 tintColor;     // Yahya: el loon ely el object beyet7awel leeh
 uniform float tintAmount;   // Yahya: 0 = loono el 3ady, 1 = tintColor kolo
 
-uniform vec3 dirLightDir;       // 1) DIRECTIONAL (el amar): el nour mashy fe anhy ettegah [GDEED]
-uniform vec3 dirLightColor;     // loon el amar (azra2 bared) [GDEED]
-uniform vec3 pointPos;          // 2) POINT (el lamba): makanha [GDEED]
-uniform vec3 pointColor;        // loon el lamba (asfar dafy, a7mar fel horror) [GDEED]
-uniform vec3 spotPos;           // 3) SPOT: makano (fo2 el kanaba / el pool table) [GDEED]
-uniform vec3 spotDir;           // el spot bey-bos fein [GDEED]
-uniform vec3 spotColor;         // loon el spot (abyad) [GDEED]
-uniform float spotCutoff;       // cos(20 daraga): gowa el da2era = nour kamel [GDEED]
-uniform float spotOuterCutoff;  // cos(28 daraga): ben el etnein = 7arf na3em [GDEED]
-uniform float lightIntensity;   // L key (1.0 / 0.5 / 0.1) w el flicker fel horror [GDEED]
+uniform vec3 dirLightDir;       // 1) directional (moon)
+uniform vec3 dirLightColor;
+uniform vec3 pointPos;          // 2) point (lamp)
+uniform vec3 pointColor;
+uniform vec3 spotPos;           // 3) spot (above the sofa / pool table)
+uniform vec3 spotDir;
+uniform vec3 spotColor;
+uniform float spotCutoff;       // cos(20 deg): full light inside
+uniform float spotOuterCutoff;  // cos(28 deg): soft edge
+uniform float lightIntensity;   // L key + horror flicker
 
 void main()
 {
@@ -155,49 +155,49 @@ void main()
     if (color.a < 0.5)   // el 7etat el shafafa fel sora (zay ben wara2 el zar3) matetresemsh
         discard;
 
-    vec3 norm = normalize(Normal);   // el normal lazem tool-o 1 [GDEED]
+    vec3 norm = normalize(Normal);
 
-    // 1) DIRECTIONAL: nafs el ettegah lekol el pixels, mafeesh makan [GDEED]
-    vec3 toMoon = normalize(-dirLightDir);                               // men el pixel lel amar [GDEED]
-    vec3 dirLight = dirLightColor * max(dot(norm, toMoon), 0.0);         // el wesh el bey-bos lel amar yenawar aktar [GDEED]
+    // 1) directional: same direction everywhere
+    vec3 toMoon = normalize(-dirLightDir);
+    vec3 dirLight = dirLightColor * max(dot(norm, toMoon), 0.0);
 
-    // 2) POINT: beyenawar men makan, w by2el kol ma neb3ed (attenuation) [GDEED]
-    vec3 toLamp = normalize(pointPos - FragPos);                         // men el pixel lel lamba [GDEED]
-    float d = length(pointPos - FragPos);                                // el masafa lel lamba [GDEED]
-    float attenuation = 1.0 / (1.0 + 0.09 * d + 0.032 * d * d);          // 3'ayar 0.09/0.032 = el nour yo2a3 asra3 [GDEED]
-    vec3 pointLight = pointColor * max(dot(norm, toLamp), 0.0) * attenuation;   // [GDEED]
+    // 2) point: weaker the farther away (attenuation)
+    vec3 toLamp = normalize(pointPos - FragPos);
+    float d = length(pointPos - FragPos);
+    float attenuation = 1.0 / (1.0 + 0.09 * d + 0.032 * d * d);
+    vec3 pointLight = pointColor * max(dot(norm, toLamp), 0.0) * attenuation;
 
-    // 3) SPOT: nour gowa cone bas, w el 7arf na3em [GDEED]
-    vec3 toSpot = normalize(spotPos - FragPos);                          // men el pixel lel spot [GDEED]
-    float theta = dot(toSpot, normalize(-spotDir));                      // cos el zawya ben el pixel w nos el cone [GDEED]
-    float edge = clamp((theta - spotOuterCutoff) / (spotCutoff - spotOuterCutoff), 0.0, 1.0);   // 1 gowa, 0 bara, ben el etnein na3em [GDEED]
-    vec3 spotLight = spotColor * max(dot(norm, toSpot), 0.0) * edge;     // [GDEED]
+    // 3) spot: only inside a cone, soft edge
+    vec3 toSpot = normalize(spotPos - FragPos);
+    float theta = dot(toSpot, normalize(-spotDir));
+    float edge = clamp((theta - spotOuterCutoff) / (spotCutoff - spotOuterCutoff), 0.0, 1.0);   // 1 inside, 0 outside
+    vec3 spotLight = spotColor * max(dot(norm, toSpot), 0.0) * edge;
 
-    vec3 light = 0.25 + lightIntensity * (dirLight + pointLight + spotLight);   // 3'ayar el 0.25 da 3ashan el ambient yezeed [GDEED]
-    vec3 base = mix(color.rgb, tintColor, tintAmount);                   // Yahya: el color animation (zay ma kan) [GDEED]
-    FragColor = vec4(clamp(base * light, 0.0, 1.0), color.a);            // el loon * el nour [GDEED]
+    vec3 light = 0.25 + lightIntensity * (dirLight + pointLight + spotLight);   // 0.25 = ambient
+    vec3 base = mix(color.rgb, tintColor, tintAmount);                   // Yahya's colour animation
+    FragColor = vec4(clamp(base * light, 0.0, 1.0), color.a);
 }
 )";
 
-// ===== [Wahba] el 4 zorayer 3al shasha: shader so3'ayar, kol zorar morabba3 be loon wa7ed ===== [GDEED]
+// ===== [Wahba] 4 view buttons: small 2D shader, one coloured square each =====
 const char* buttonVertexSource = R"(
 #version 330 core
-layout (location = 0) in vec2 aPos;   // rokn el morabba3 (3al shasha mabashra, -1 le 1) [GDEED]
-uniform vec2 offset;                  // makan el zorar [GDEED]
-void main()   // [GDEED]
-{   // [GDEED]
-    gl_Position = vec4(aPos + offset, 0.0, 1.0);   // mafeesh model/view/projection: da 3al shasha 3ala tool [GDEED]
-}   // [GDEED]
+layout (location = 0) in vec2 aPos;   // corner in screen coords (-1..1)
+uniform vec2 offset;                  // where the button goes
+void main()
+{
+    gl_Position = vec4(aPos + offset, 0.0, 1.0);   // no model/view/projection: 2D on the screen
+}
 )";
 
 const char* buttonFragmentSource = R"(
 #version 330 core
-out vec4 FragColor;   // [GDEED]
-uniform vec3 buttonColor;   // loon el zorar (fate7 law howa el shaghal) [GDEED]
-void main()   // [GDEED]
-{   // [GDEED]
-    FragColor = vec4(buttonColor, 1.0);   // [GDEED]
-}   // [GDEED]
+out vec4 FragColor;
+uniform vec3 buttonColor;
+void main()
+{
+    FragColor = vec4(buttonColor, 1.0);
+}
 )";
 
 // main: y3mel el window, y7ammel el shader wel models marra wa7da, w el loop yersem kol frame.
@@ -211,7 +211,7 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* window = glfwCreateWindow(1280, 720, "3D World  |  Buttons: 1 Top (red)  2 Front (green)  3 Side (blue)  4 Perspective (yellow)", NULL, NULL);   // [Wahba] esm kol zorar fel title [GDEED]
+    GLFWwindow* window = glfwCreateWindow(1280, 720, "3D World  |  Buttons: 1 Top (red)  2 Front (green)  3 Side (blue)  4 Perspective (yellow)", NULL, NULL);   // [Wahba] button names in the title
     if (window == NULL) {
         std::cout << "Failed to create window\n";
         glfwTerminate();
@@ -237,27 +237,27 @@ int main()
     GLint tintColorLoc = glGetUniformLocation(program, "tintColor");
     GLint tintAmountLoc = glGetUniformLocation(program, "tintAmount");
 
-    // ===== [Wahba] el zorayer: morabba3 wa7ed (2 triangles), bnersemo 4 marrat fe amaken mo5talfa ===== [GDEED]
-    Shader buttonShader(buttonVertexSource, buttonFragmentSource);   // [GDEED]
-    float buttonCorners[] = {                                         // 3ard 0.16, tool 0.1 (3al shasha) [GDEED]
-        0.0f, 0.0f,   0.16f, 0.0f,   0.16f, 0.1f,                     // triangle 1 [GDEED]
-        0.0f, 0.0f,   0.16f, 0.1f,   0.0f,  0.1f                      // triangle 2 [GDEED]
-    };                                                                // [GDEED]
-    unsigned int buttonVAO, buttonVBO;                                // [GDEED]
-    glGenVertexArrays(1, &buttonVAO);                                 // [GDEED]
-    glGenBuffers(1, &buttonVBO);                                      // [GDEED]
-    glBindVertexArray(buttonVAO);                                     // [GDEED]
-    glBindBuffer(GL_ARRAY_BUFFER, buttonVBO);                         // [GDEED]
-    glBufferData(GL_ARRAY_BUFFER, sizeof(buttonCorners), buttonCorners, GL_STATIC_DRAW);   // neb3at el arkan lel GPU [GDEED]
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);         // kol rokn = x, y [GDEED]
-    glEnableVertexAttribArray(0);                                     // [GDEED]
-    glBindVertexArray(0);                                             // [GDEED]
-    glm::vec3 buttonColors[4] = {                                     // 1 Top, 2 Front, 3 Side, 4 Perspective [GDEED]
-        glm::vec3(1.0f, 0.2f, 0.2f),   // a7mar [GDEED]
-        glm::vec3(0.2f, 1.0f, 0.2f),   // a5dar [GDEED]
-        glm::vec3(0.2f, 0.4f, 1.0f),   // azra2 [GDEED]
-        glm::vec3(1.0f, 0.9f, 0.2f)    // asfar [GDEED]
-    };                                                                // [GDEED]
+    // ===== [Wahba] buttons: one square (2 triangles), drawn 4 times =====
+    Shader buttonShader(buttonVertexSource, buttonFragmentSource);
+    float buttonCorners[] = {                                         // 0.16 wide, 0.1 tall
+        0.0f, 0.0f,   0.16f, 0.0f,   0.16f, 0.1f,
+        0.0f, 0.0f,   0.16f, 0.1f,   0.0f,  0.1f
+    };
+    unsigned int buttonVAO, buttonVBO;
+    glGenVertexArrays(1, &buttonVAO);
+    glGenBuffers(1, &buttonVBO);
+    glBindVertexArray(buttonVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, buttonVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(buttonCorners), buttonCorners, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);         // x, y per corner
+    glEnableVertexAttribArray(0);
+    glBindVertexArray(0);
+    glm::vec3 buttonColors[4] = {                                     // red Top, green Front, blue Side, yellow Perspective
+        glm::vec3(1.0f, 0.2f, 0.2f),
+        glm::vec3(0.2f, 1.0f, 0.2f),
+        glm::vec3(0.2f, 0.4f, 1.0f),
+        glm::vec3(1.0f, 0.9f, 0.2f)
+    };
 
     // [Yassin] DUPLICATE of mine -> use a5erFrameTime instead
     // float lastTime = (float)glfwGetTime();   // lel frame
@@ -313,9 +313,9 @@ int main()
 
     int room = 1;   // anhy oda bntersemha: 1 = living room, 2 = arcade
 
-    // [Wahba] SOUND 5: background hum yefdal shaghal (repeat). law el file mesh mawgood, mafeesh crash, bas sakt [GDEED]
-    mciSendStringA("open \"../Sounds/background.wav\" type mpegvideo alias bg", NULL, 0, NULL);   // yefta7 el file w ysameeh bg [GDEED]
-    mciSendStringA("play bg repeat", NULL, 0, NULL);                                             // yeshta3'al w yeb2a ye3eed [GDEED]
+    // [Wahba] sound 5: background hum on repeat (missing file = silent)
+    mciSendStringA("open \"../Sounds/background.wav\" type mpegvideo alias bg", NULL, 0, NULL);
+    mciSendStringA("play bg repeat", NULL, 0, NULL);
 
     while (!glfwWindowShouldClose(window))
     {
@@ -334,7 +334,7 @@ int main()
         {
             if (room == 1) room = 2;
             else           room = 1;
-            PlaySoundA("../Sounds/hee.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // SOUND 3: hee-hee lama ne3'ayar el oda (NODEFAULT = law mafeesh file, sakt) [GDEED]
+            PlaySoundA("../Sounds/hee.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // [Wahba] sound 3: hee-hee on room switch
         }
         tabWasDown = tabDown;
 
@@ -368,22 +368,22 @@ int main()
         // ===== G: H toggles horror (once per press), in any room, any view, any time =====
         bool hDown = (glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS);
         if (hDown && !hWasDown)
-        {                                                                                           // [GDEED]
+        {
             horrorOn = !horrorOn;   // Yahya's objects already wobble on their own when this is true
-            if (horrorOn) PlaySoundA("../Sounds/horror_on.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // SOUND 2: drone lama el horror yeshta3'al bas [GDEED]
-        }                                                                                           // [GDEED]
+            if (horrorOn) PlaySoundA("../Sounds/horror_on.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // [Wahba] sound 2: horror on
+        }
         hWasDown = hDown;
 
-        // ===== [Wahba] L key: dosa wa7da = step wa7da (1.0 -> 0.5 -> 0.1 -> 1.0) ===== [GDEED]
-        bool lDown = (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS);   // L madoos delwa2ty? [GDEED]
-        if (lDown && !wasLDown)                                        // lessa madoos (mesh masko men 2abl) [GDEED]
-        {                                                              // [GDEED]
-            if (lightIntensity == 1.0f)      lightIntensity = 0.5f;    // 3'ayar el arqam di 3ashan el steps tet3'ayar [GDEED]
-            else if (lightIntensity == 0.5f) lightIntensity = 0.1f;    // [GDEED]
-            else                             lightIntensity = 1.0f;    // [GDEED]
-            PlaySoundA("../Sounds/click.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // SOUND 1: click [GDEED]
-        }                                                              // [GDEED]
-        wasLDown = lDown;                                              // nefakar el frame el gay [GDEED]
+        // ===== [Wahba] L key: dims the lights one step per press =====
+        bool lDown = (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS);
+        if (lDown && !wasLDown)
+        {
+            if (lightIntensity == 1.0f)      lightIntensity = 0.5f;
+            else if (lightIntensity == 0.5f) lightIntensity = 0.1f;
+            else                             lightIntensity = 1.0f;
+            PlaySoundA("../Sounds/click.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // sound 1: click
+        }
+        wasLDown = lDown;
 
         // while Yahya's interaction owns the camera, the player stands still
         if (!IsInteracting())
@@ -496,11 +496,11 @@ int main()
             camTarget  = roomCenter;
             projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, viewNear, 100.0f);
         }
-        // [Wahba] oda 2: Front/Side kano byewarro el 7eta men bara, fa el camera ta7t el sa2f w el near ye2ta3 el 7eta [GDEED]
-        if (room == 2 && viewMode == 2) camPos = glm::vec3(0.0f, room2High, room2Far);   // FRONT oda 2 [GDEED]
-        if (room == 2 && viewMode == 3) camPos = glm::vec3(room2Far, room2High, 0.0f);   // SIDE oda 2 [GDEED]
-        if (room == 2 && (viewMode == 2 || viewMode == 3))                                 // [GDEED]
-            projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, room2Near, 100.0f);   // [GDEED]
+        // [Wahba] room 2 has a ceiling + 4 walls: put the Front/Side camera inside and cut the near wall
+        if (room == 2 && viewMode == 2) camPos = glm::vec3(0.0f, room2High, room2Far);
+        if (room == 2 && viewMode == 3) camPos = glm::vec3(room2Far, room2High, 0.0f);
+        if (room == 2 && (viewMode == 2 || viewMode == 3))
+            projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, room2Near, 100.0f);
 
         // [Yassin] DUPLICATE of my dt (elDistance, computed at the top of the loop, also capped at 0.1)
         // // frame = el w2t men a5er frame
@@ -512,11 +512,11 @@ int main()
 
 
         bool eDown = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
-        if (eDown && !eWasDown && !IsInteracting())   // !IsInteracting: TryInteract kda kda bey-return lw fe interaction [GDEED]
-        {                                                                                           // [GDEED]
+        if (eDown && !eWasDown && !IsInteracting())
+        {
             TryInteract(room, playerWa2ef, odamWara, camPos, camTarget);   // [Yassin] was: playerPos, playerForward
-            if (IsInteracting()) PlaySoundA("../Sounds/hee.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // SOUND 4: hee-hee lama el interaction bada2et fe3lan [GDEED]
-        }                                                                                           // [GDEED]
+            if (IsInteracting()) PlaySoundA("../Sounds/hee.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);   // [Wahba] sound 4: hee-hee when an interaction starts
+        }
         eWasDown = eDown;
 
         // animation + el camera bet-fly
@@ -548,22 +548,22 @@ int main()
         shader.setMat4("view", view);
         glUniform1f(tintAmountLoc, 0.0f);  
 
-        // ===== [Wahba] LIGHTS: nafs el 2iyam lel odteen (el makan bas beyet3'ayar gowa if room) ===== [GDEED]
-        float lightNow = lightIntensity;                         // el 2owa elly hatetba3at lel shader [GDEED]
-        glm::vec3 lampColor = glm::vec3(1.6f, 1.0f, 0.3f);       // lamba asfar dafy (fo2 1 = a2wa) [GDEED]
-        if (horrorOn)                                            // HORROR: el nour beyrta3esh (flicker) w el lamba te7mar [GDEED]
-        {                                                        // [GDEED]
-            float t = (float)glfwGetTime();                                            // el wa2t bel sawany [GDEED]
-            lightNow = lightIntensity * (0.5f + 0.5f * sin(t * 25.0f) * sin(t * 7.0f)); // ben 0 w 1. kabbar 25/7 = yerta3esh asra3 [GDEED]
-            lampColor = glm::vec3(1.6f, 0.1f, 0.05f);                                  // lamba 7amra [GDEED]
-        }                                                        // [GDEED]
-        shader.setFloat("lightIntensity", lightNow);                                 // [GDEED]
-        shader.setVec3("dirLightDir",   glm::vec3(0.3f, -1.0f, -0.5f));             // el amar nazel men fo2 w odam [GDEED]
-        shader.setVec3("dirLightColor", glm::vec3(0.25f, 0.35f, 0.9f));             // azra2 bared [GDEED]
-        shader.setVec3("pointColor",    lampColor);                                  // [GDEED]
-        shader.setVec3("spotColor",     glm::vec3(1.0f, 1.0f, 1.0f));               // abyad [GDEED]
-        shader.setFloat("spotCutoff",      glm::cos(glm::radians(20.0f)));          // 3'ayar 20 = el da2era tekbar/tes3'ar [GDEED]
-        shader.setFloat("spotOuterCutoff", glm::cos(glm::radians(28.0f)));          // 3'ayar 28 = el 7arf yeb2a ana3em [GDEED]
+        // ===== [Wahba] lights (positions are set per room below) =====
+        float lightNow = lightIntensity;
+        glm::vec3 lampColor = glm::vec3(1.6f, 1.0f, 0.3f);       // warm yellow lamp
+        if (horrorOn)                                            // horror: el nour yerta3esh (flicker), lamp turns red
+        {
+            float t = (float)glfwGetTime();
+            lightNow = lightIntensity * (0.5f + 0.5f * sin(t * 25.0f) * sin(t * 7.0f)); // 0..1, two sines = uneven flicker
+            lampColor = glm::vec3(1.6f, 0.1f, 0.05f);
+        }
+        shader.setFloat("lightIntensity", lightNow);
+        shader.setVec3("dirLightDir",   glm::vec3(0.3f, -1.0f, -0.5f));             // moon: down and forward
+        shader.setVec3("dirLightColor", glm::vec3(0.25f, 0.35f, 0.9f));             // cold blue moon
+        shader.setVec3("pointColor",    lampColor);
+        shader.setVec3("spotColor",     glm::vec3(1.0f, 1.0f, 1.0f));
+        shader.setFloat("spotCutoff",      glm::cos(glm::radians(20.0f)));
+        shader.setFloat("spotOuterCutoff", glm::cos(glm::radians(28.0f)));
 
         // kol object leeh block: translate, rotate , scale , setMat4, Draw.
         // el ard 3and y = -0.5. el 7eetan 3and x = -3 / +3 w z = -3 / +3.
@@ -571,9 +571,9 @@ int main()
         // ===== ODA 1: LIVING ROOM =====
         if (room == 1)
         {
-            shader.setVec3("pointPos", glm::vec3(2.4f, 1.4f, 1.9f));   // POINT: fo2 el floor lamp [GDEED]
-            shader.setVec3("spotPos",  glm::vec3(0.0f, 2.5f, 1.8f));   // SPOT: fo2 el kanaba [GDEED]
-            shader.setVec3("spotDir",  glm::vec3(0.0f, -1.0f, 0.0f));  // bey-bos ta7t 3al kanaba [GDEED]
+            shader.setVec3("pointPos", glm::vec3(2.4f, 1.4f, 1.9f));   // point: on the floor lamp
+            shader.setVec3("spotPos",  glm::vec3(0.0f, 2.5f, 1.8f));   // spot: above the sofa
+            shader.setVec3("spotDir",  glm::vec3(0.0f, -1.0f, 0.0f));
 
             // ROOM 1: el ard wel 7eetan (wara w shmal)
             glm::mat4 model = glm::mat4(1.0f);
@@ -655,9 +655,9 @@ int main()
         // ===== ODA 2: ARCADE ROOM =====
         if (room == 2)
         {
-            shader.setVec3("pointPos", glm::vec3(-2.3f, 1.6f, -1.6f)); // POINT: odam el arcade machine [GDEED]
-            shader.setVec3("spotPos",  glm::vec3(-0.1f, 2.0f, 0.1f));  // SPOT: fo2 el pool table [GDEED]
-            shader.setVec3("spotDir",  glm::vec3(0.0f, -1.0f, 0.0f));  // bey-bos ta7t 3al pool table [GDEED]
+            shader.setVec3("pointPos", glm::vec3(-2.3f, 1.6f, -1.6f)); // point: by the arcade machine
+            shader.setVec3("spotPos",  glm::vec3(-0.1f, 2.0f, 0.1f));  // spot: above the pool table
+            shader.setVec3("spotDir",  glm::vec3(0.0f, -1.0f, 0.0f));
 
             // ROOM 2: el ard wel 7eetan wel sa2f
             glm::mat4 model = glm::mat4(1.0f);
@@ -737,28 +737,28 @@ int main()
             playerModel.Draw();
         }
 
-        // ===== [Wahba] el 4 zorayer ta7t 3al shasha: el shaghal fate7, el ba2y 3'ame2 ===== [GDEED]
-        int activeButton = viewMode;                       // 1 Top, 2 Front, 3 Side [GDEED]
-        if (viewMode == 0) activeButton = 4;               // 0 = navigation 3adya = zorar el Perspective [GDEED]
-        glDisable(GL_DEPTH_TEST);                          // el zorayer fo2 kol 7aga [GDEED]
-        buttonShader.use();                                // [GDEED]
-        glBindVertexArray(buttonVAO);                      // [GDEED]
-        for (int b = 0; b < 4; b++)                        // [GDEED]
-        {                                                  // [GDEED]
-            glm::vec3 c = buttonColors[b] * 0.3f;          // 3'ame2 (3'ayar 0.3 = a3'ma2 / afta7) [GDEED]
-            if (b + 1 == activeButton) c = buttonColors[b];   // el shaghal fate7 [GDEED]
-            glUniform2f(glGetUniformLocation(buttonShader.ID, "offset"), -0.38f + b * 0.2f, -0.95f);   // ganb ba3d fel nos ta7t [GDEED]
-            glUniform3fv(glGetUniformLocation(buttonShader.ID, "buttonColor"), 1, &c[0]);              // [GDEED]
-            glDrawArrays(GL_TRIANGLES, 0, 6);              // [GDEED]
-        }                                                  // [GDEED]
-        glBindVertexArray(0);                              // [GDEED]
-        glEnable(GL_DEPTH_TEST);                           // nerga3 el depth lel frame el gay [GDEED]
+        // ===== [Wahba] draw the 4 buttons: active one bright, others dim =====
+        int activeButton = viewMode;
+        if (viewMode == 0) activeButton = 4;               // normal navigation = Perspective button
+        glDisable(GL_DEPTH_TEST);                          // draw on top of everything
+        buttonShader.use();
+        glBindVertexArray(buttonVAO);
+        for (int b = 0; b < 4; b++)
+        {
+            glm::vec3 c = buttonColors[b] * 0.3f;          // 3'ame2 (dim)
+            if (b + 1 == activeButton) c = buttonColors[b];   // fate7 (bright)
+            glUniform2f(glGetUniformLocation(buttonShader.ID, "offset"), -0.38f + b * 0.2f, -0.95f);   // side by side, bottom centre
+            glUniform3fv(glGetUniformLocation(buttonShader.ID, "buttonColor"), 1, &c[0]);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+        }
+        glBindVertexArray(0);
+        glEnable(GL_DEPTH_TEST);
 
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
-    mciSendStringA("close bg", NULL, 0, NULL);   // ne2fel el background sound [GDEED]
+    mciSendStringA("close bg", NULL, 0, NULL);
     glfwTerminate();
     return 0;
 }
