@@ -33,6 +33,8 @@
 
 
 bool      horrorOn = false;
+
+// ######################## YASSIN PART START (1/7): globals ########################
 // [Yassin] DUPLICATE of mine -> use playerWa2ef instead
 // glm::vec3 playerPos(0.0f, -0.5f, -1.0f);
 // [Yassin] DUPLICATE of mine -> use odamWara instead
@@ -89,6 +91,7 @@ float topNear    = 7.6f;    // near plane for Top: hides the arcade room's ceili
 bool  hWasDown     = false;  // was H held last frame?
 float shakeAmount  = 0.04f;  // how far the camera jitters (metres)
 float shakeTilt    = 0.06f;  // how far the look point wobbles, so the view tilts creepily
+// ######################## YASSIN PART END (1/7) ########################
 
 
 // vertex shader: marra lekol rokn. by7seb makan el rokn 3al shasha (projection * view * model).
@@ -167,10 +170,13 @@ int main()
     GLint tintColorLoc = glGetUniformLocation(program, "tintColor");
     GLint tintAmountLoc = glGetUniformLocation(program, "tintAmount");
 
+    bool  eWasDown = false;                  // 3ashan E tetdas marra wa7da bas
+
+    // ######################## YASSIN PART START (2/7): start the clock ########################
     // [Yassin] DUPLICATE of mine -> use a5erFrameTime instead
     // float lastTime = (float)glfwGetTime();   // lel frame
-    bool  eWasDown = false;                  // 3ashan E tetdas marra wa7da bas
-    a5erFrameTime  = (float)glfwGetTime();   // [Yassin] start the clock after setup, so the first dt isn't the loading time
+    a5erFrameTime  = (float)glfwGetTime();   // start the clock after setup, so the first dt isn't the loading time
+    // ######################## YASSIN PART END (2/7) ########################
     
 
     // load once, before the loop. kol object = satr wa7ed: Model esmo("model file", "sora el alwan");
@@ -214,10 +220,12 @@ int main()
     Model boombox("../Models/boombox/source/BoomboxMED.fbx",
         "../Models/boombox/textures/BoomboxMED_boombox_PBR_StoA_Diffuse.png");
 
-    // [Yassin] PLAYER MODEL (same in both rooms, not repeated anywhere else)
+    // ######################## YASSIN PART START (3/7): load the player model ########################
+    // PLAYER MODEL (same in both rooms, not repeated anywhere else)
     // file facts: feet at y = 0, head at y = 2.53, it faces +x
     Model playerModel("../Models/player/scene.gltf",
         "../Models/player/textures/base_baseColor.png");
+    // ######################## YASSIN PART END (3/7) ########################
 
     int room = 1;   // anhy oda bntersemha: 1 = living room, 2 = arcade
 
@@ -226,7 +234,7 @@ int main()
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
 
-       
+        // ######################## YASSIN PART START (4/7): room key, dt, keys, movement, walls ########################
         // [Yassin] KEY CLASH: keys 1/2/3 are needed for the Top/Front/Side view buttons (spec: "View Buttons").
         // Room switch moved to Tab (spec: "switching between scenes is done using a keypress ... at any time").
         // if (!IsInteracting()) {
@@ -317,6 +325,7 @@ int main()
         if (playerWa2ef.x > rightWall - howClose) playerWa2ef.x = rightWall - howClose;
         if (playerWa2ef.z < frontWall + howClose) playerWa2ef.z = frontWall + howClose;
         if (playerWa2ef.z > backWall  - howClose) playerWa2ef.z = backWall  - howClose;
+        // ######################## YASSIN PART END (4/7) ########################
 
         glClearColor(0.05f, 0.05f, 0.12f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -335,6 +344,7 @@ int main()
             camTarget = glm::vec3(0.6f, -0.5f, -0.8f);
         }
 
+        // ######################## YASSIN PART START (5/7): cameras (first/third person, Top/Front/Side) ########################
         // =============================================================
         //  [Yassin] B6 + D: the player's camera replaces the fixed one above.
         //  It fills camPos/camTarget, so Yahya's camera fly-in/fly-back still works.
@@ -393,6 +403,7 @@ int main()
         // lastTime = now;
         // if (frame > 0.1f)
         //     frame = 0.1f;
+        // ######################## YASSIN PART END (5/7) ########################
 
 
         bool eDown = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
@@ -408,6 +419,8 @@ int main()
             camPos = interactCamPos;
             camTarget = interactCamTarget;
         }
+
+        // ######################## YASSIN PART START (6/7): horror camera shake ########################
         // ===== [Yassin] G: horror camera shake =====
         // added LAST, after every camera choice (player, views, Yahya's interaction), so it shakes all of them.
         // it only moves the CAMERA, never playerWa2ef, so walking and walls are not affected.
@@ -420,6 +433,7 @@ int main()
             camPos    = camPos + jitter;
             camTarget = camTarget + jitter + wobble;
         }
+        // ######################## YASSIN PART END (6/7) ########################
 
         glm::mat4 view = glm::lookAt(camPos, camTarget, glm::vec3(0.0f, 1.0f, 0.0f));
        
@@ -581,6 +595,7 @@ int main()
             boombox.Draw();
         }
 
+        // ######################## YASSIN PART START (7/7): draw the player model ########################
         // ===== [Yassin] PLAYER MODEL: stands at the feet, turns with the body =====
         // drawn only when the camera is OUTSIDE the body (in first person the camera is inside the head)
         if (thirdPerson || viewMode != 0)   // third person, or any Top/Front/Side view
@@ -592,6 +607,7 @@ int main()
             shader.setMat4("model", model);
             playerModel.Draw();
         }
+        // ######################## YASSIN PART END (7/7) ########################
 
         glfwSwapBuffers(window);
         glfwPollEvents();
